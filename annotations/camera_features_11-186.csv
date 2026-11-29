@@ -1,0 +1,34 @@
+camera_id,intersection,crosswalk,red_white_curb,note
+11,no,yes,no,mid-block crossing (line style) near Ratchawithi Soi 6
+18,yes,yes,no,T-junction with signals; black-white kerb
+26,partial,no,yes,"named แยกบุคคโล but view shows the approach, not the junction"
+32,yes,yes,no,junction and crosswalk far at top of frame
+36,yes,yes,no,large junction under the expressway
+68,no,unclear,no,"faint line-style marks far away; motorcycles parked along the kerb"
+70,partial,no,no,"yellow box junction in front of the Bank of Thailand entrance (not a 4-way)"
+75,yes,no,yes,"signals + motorcycle box + no-entry hatching (not a zebra)"
+82,no,no,no,
+88,yes,yes,yes,"two red-surface zebra crossings, red-white kerb bottom-left"
+112,partial,yes,no,"slip road / U-turn merge with zebra crossings"
+118,yes,no,yes,"wide junction with motorcycle box, red-white kerb on the left"
+119,no,no,no,side soi only
+120,yes,yes,no,crosswalk small at left edge
+123,no,no,yes,red-white kerb along the whole right side
+124,yes,no,no,"red-white is a temporary barrier, not a kerb"
+125,no,no,yes,red-white kerb on the right
+126,no,yes,unclear,crosswalk on the far carriageway (left edge)
+127,no,yes,yes,crosswalk far under the footbridge; red-white kerb on the right
+135,no,no,yes,red-white kerb bottom-right
+136,no,no,no,"yellow-white kerb at bus stop (short stop allowed)"
+137,no,no,no,yellow kerb
+139,no,no,no,"Lotus's driveway entrance, yellow kerb markings"
+141,no,no,no,
+150,yes,yes,yes,"box junction at soi entrance, crosswalk at bottom, red-white kerb on the right; 20% frozen frames"
+158,no,no,yes,red-white kerb on both sides
+169,no,no,yes,red-white kerb bottom-right
+170,no,no,no,foggy/dirty lens
+176,no,no,no,
+177,no,no,no,
+178,no,no,no,
+179,no,no,yes,red-white kerb at bottom-right (building gate)
+186,no,no,yes,short red-white kerb at the bus bay

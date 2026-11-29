@@ -54,3 +54,7 @@ notebooks/       exploration เท่านั้น
 - baseline ตรวจจับกลางคืนแย่ → ผล 18–20 น. ยังเชื่อไม่ได้
 - target ของ LightGBM = congestion index (PCU / P95 ของกล้องนั้น) เพราะกล้องแต่ละตัว zoom/มุมไม่เท่ากัน
 - สถานีดับเพลิงใช้ข้อมูลทางการของ BMA (48 สถานี) ไม่ใช่ OSM (29)
+- **feed ค้าง**: เซิร์ฟเวอร์ BMA บางครั้งส่งภาพเก่าซ้ำใต้ timestamp ใหม่ (pixel เหมือนเดิม แต่ md5 ต่าง) 585 เฟรม (#150 20%) → `src/pipeline/detect_stale.py` → `data/interim/stale_frames.parquet`; ใช้กรองแล้วใน violations แต่ **ยังไม่ได้รวมเข้า `build_inventory`**
+- งานตรวจการทำผิดกฎจราจร/คนเดินบนถนน: ผู้ใช้ให้ดู **เฉพาะกล้อง 11–186** → `src/analysis/violations.py`, ผลใน `reports/violations_cam11-186*.{csv,md}`
+- โซนบนถนนที่ mark ด้วยมือ: `annotations/road_zones.json` (ทางม้าลาย/กรอบเหลือง), `annotations/camera_features_11-186.csv` (แยก/ทางม้าลาย/ขาวแดง)
+- ภาพที่มีคน (contact sheets) อยู่ใน `data/interim/` เท่านั้น — ห้าม commit/เผยแพร่

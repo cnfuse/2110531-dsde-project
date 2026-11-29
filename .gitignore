@@ -21,3 +21,6 @@ venv/
 
 # OSMnx HTTP cache (created in cwd)
 cache/
+
+# frames with people (pedestrian review) — never commit
+data/interim/pedestrians/
