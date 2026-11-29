@@ -35,6 +35,7 @@ PACKAGES = {  # package name -> CKAN host
     "hospitalgov": "data.bangkok.go.th",
     "hospitalprivate": "data.bangkok.go.th",
     "bmahospital": "data.bangkok.go.th",
+    "drt2566_02": "data.go.th",                  # rail ridership (DRT)
 }
 
 
