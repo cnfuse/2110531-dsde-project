@@ -8,7 +8,45 @@
 วิธีทำ: ทุกแหล่ง **ลองดึงจริง** ด้วยสคริปต์ใน `src/explore/` (cache ใน `data/raw/api_cache/explore/<source>/`)
 แล้วทดสอบว่าข้อมูล **เชื่อมกับภาพ CCTV ได้จริงไหม** (ช่วงเวลาตรง 25–31 ส.ค. 2026? พิกัดใกล้กล้อง? สัมพันธ์กับจำนวนรถ?)
 
-สรุปและ ranking อยู่ท้ายไฟล์ (อัปเดตเรื่อย ๆ)
+---
+
+## TL;DR — อ่านตรงนี้ก่อน (ranking ล่าสุด)
+
+ลองจริงทั้งหมด **17 การทดลอง** (E1–E17 ด้านล่าง) ใช้ API/scrape จริง **~12 แหล่งใหม่**: Traffy Fondue, BMA Open Data (CKAN ~20 ชุด),
+data.go.th (สนข.), Overpass (POI + เส้นทางรถเมล์), Air4Thai, Open-Meteo AQ, bmatraffic.com (live CCTV), Longdo Traffic,
+ThaiWater (เซนเซอร์น้ำท่วมถนน), OSRM, Nominatim, Google News
+
+**ข้อสรุปใหญ่: อย่าเปลี่ยนหัวข้อ** — เหลือ 6 วัน และหัวข้อเดิม (fire-truck routing) มีครบ 4 component แล้ว
+สิ่งที่ได้คะแนนเพิ่มมากสุดคือ **เอาแหล่งข้อมูลที่เจอคืนนี้มาเสริมหัวข้อเดิม** (effort + multiple sources + technical quality)
+และหลายอย่างทำให้ตัวเลขหลักของเรา **น่าเชื่อขึ้นมาก** (มีของทางการมาเทียบ)
+
+### Ranking (คะแนนคาดการณ์ = ผลต่อเกณฑ์ Interestingness/Technical quality ÷ แรงที่ต้องใช้ก่อน 5 ธ.ค.)
+
+| # | หัวข้อ / ส่วนเสริม | หลักฐานจากการลองจริง | ผลต่อคะแนน | แรง | ใช้ทำอะไร |
+|---|---|---|---|---|---|
+| **1** | **Calibrate ETA กับเวลาเข้าถึงเหตุจริงของ กทม. + coverage ถ่วงประชากร** (E12, E9) | ETA เรา ×1.32 (OSRM) +1.5 นาที = 8.1 นาที ≈ ทางการ 8.5–10 นาที; coverage 10 นาทีตามประชากร 64% → **53% ตอน 17:00** (~600k คนหลุด) | ⭐⭐⭐⭐⭐ | ต่ำ (สคริปต์เสร็จแล้ว ต้องย้ายเข้า `src/routing/coverage.py` + dashboard) | Insight หลักของคลิป: "รถติดตอนเย็นทำให้คน ~6 แสนคนอยู่นอกรัศมี 10 นาที" มีแหล่งอ้างอิงทางการ |
+| **2** | **External validation ของ YOLO** (E4, E10) | BMA นับรถจริง 12 แยก: รถหนัก baseline 13–43% vs จริง 2–9%; OSM bus routes vs bus ที่นับ ρ = 0.39; OTP hourly r = 0.31 | ⭐⭐⭐⭐⭐ | ต่ำ (รันซ้ำหลังได้ fine-tuned → โชว์ before/after) | slide "เราเช็คโมเดลกับข้อมูลจริง 3 แหล่ง" = technical quality ชัดมาก |
+| **3** | **Live CCTV + night hours + Longdo** (E6, E14, E15) | ดึงภาพ live จาก bmatraffic ได้ (352×288 เหมือน dataset), กำลังเก็บกลางคืนทั้งคืน; Longdo index log คู่กัน | ⭐⭐⭐⭐ | กลาง (detector + เทียบ Longdo + ปุ่ม "Live" ใน dashboard) | demo ว้าว + เติมช่วง 21–06 น. ที่ dataset ไม่มี (41% ของไฟไหม้ชุมชนเกิดช่วงนี้ — E13) + นับเป็น scraping แบบ session/interactive |
+| **4** | **Replay เหตุไฟไหม้ทางการ (ชุมชนแออัด มีเวลา)** (E13) | 95 เหตุ, geocode ได้แม่น 40%; ETA calibrated 6.7 นาที, เกิน 10 นาที 16% | ⭐⭐⭐ | ต่ำ | เสริม/แทนข่าว 88 เหตุ (ข่าวไม่มีเวลาเกิดเหตุ) |
+| **5** | **Emergency services: เพิ่มรถพยาบาล** (E17) | router เดิมใช้ได้ทันที: รพ.รัฐ cover ประชากร 8 นาที 32% (17:00) vs รวมเอกชน 68% | ⭐⭐⭐ | ต่ำ | แท็บใหม่ใน dashboard = "additional component" |
+| 6 | Traffy Fondue (E1, E5) | 7,156 เรื่อง/สัปดาห์; traffic+parking vs PCU ρ = 0.20; **ฝน → แจ้งน้ำท่วม lag 2 ชม. ρ = 0.32** | ⭐⭐ | ต่ำ | layer ใน dashboard + 1 insight เรื่อง lag; ไม่พอเป็นหัวข้อหลัก |
+| 7 | Road safety: จุดเสี่ยงอุบัติเหตุ × violations (E11) | 6 กล้องใกล้จุดเสี่ยง; parked-in-lane vs ระยะ ρ = −0.42 (n = 33) | ⭐⭐ | กลาง + เรื่อง privacy (ภาพคน) | ทำต่อเฉพาะถ้างาน violations จะอยู่ในคลิป |
+| 8 | Anomaly × Traffy (E8) | anomaly มีเรื่องร้องเรียน 25% vs สุ่ม 23% | ⭐ | — | ตัวอย่างเล่าได้ 1 เคส (วงเวียนใหญ่) |
+| 9 | น้ำท่วมถนน × รถติด (E5, E16) | เซนเซอร์ 262 ตัวมี history แต่ **ไม่มีน้ำท่วมจริงในสัปดาห์นั้น** (สูงสุด 5 ซม.) | ⭐ | — | ตัดทิ้ง |
+| 10 | POI/land use → density model (E2) | R² < 0 ทุก target | ✗ | — | ใส่เป็น "ลองแล้วไม่เวิร์ก" 1 บรรทัด |
+| 11 | คุณภาพอากาศ (E7) | Air4Thai ไม่มีข้อมูลก่อน 1 ก.ย.; CAMS ไม่สัมพันธ์ | ✗ | — | ตัดทิ้ง |
+
+### แนะนำลำดับงาน 30 พ.ย. – 5 ธ.ค.
+1. (ครึ่งวัน) ย้าย calibration (k = 1.32 + turnout 1.5 นาที) + population weighting เข้า `coverage.py` / `insights.py` / dashboard → อัปเดตตัวเลขใน progress.md
+2. (รอ Colab) ได้ `detections.parquet` แล้วรัน `ground_truth`, `bus_routes`, `live_detect` ซ้ำ → ตาราง before/after
+3. (ครึ่งวัน) แท็บ Live: ปุ่มดึงภาพล่าสุด 100 กล้อง → YOLO → CI → route (มีโค้ดใน `live_cctv.py` + `live_detect.py`)
+4. (2 ชม.) เพิ่ม slum fires เป็นชุดเหตุการณ์ที่ 2 ใน replay + รถพยาบาลเป็นแท็บเสริม
+5. ใน Prefect flow: เพิ่ม task สำหรับแหล่งใหม่ที่ใช้จริง (CKAN, Traffy, OSRM check) เพื่อให้ "end-to-end" ครบ
+
+### งานที่ยังรันอยู่เบื้องหลัง (หยุดเองตอน 09:00)
+- `src.explore.live_cctv` → `data/raw/live/` (log: `data/interim/explore/live_cctv.log`)
+- `src.explore.longdo_index` → `data/raw/api_cache/explore/longdo/index_log.jsonl`
+- หยุดก่อนได้ด้วย `pkill -f src.explore.live_cctv; pkill -f src.explore.longdo_index`
 
 ---
 
