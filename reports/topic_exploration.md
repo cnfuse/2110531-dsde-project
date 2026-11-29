@@ -143,3 +143,22 @@
 - geocode: ชื่อชุมชน 21, ซอย/ถนน 17, **fallback centroid เขต 57 (60%)** → ความแม่นยำพิกัดจำกัด (เหมือนข่าว)
 - **41% ของเหตุเกิดนอก 06–20 น.** (พีค 22:00) = ช่วงที่ dataset CCTV ไม่มีภาพ → สนับสนุน E6 (เก็บภาพกลางคืน live)
 - ETA ที่ชั่วโมงจริง: free 3.6 → at-hour 4.0 → calibrated **6.7 นาที**; เกิน 10 นาที 16% (ชุมชนแออัดส่วนใหญ่อยู่ในเมือง ใกล้สถานี)
+
+### E14 — Detector บนภาพ live (กลางคืน) ✅ pipeline ใช้ได้ — รอข้อมูลครบคืน
+สคริปต์: `python -m src.explore.live_detect` → `data/interim/explore/live_detections.parquet` (ใช้ `models/best.pt` อัตโนมัติถ้ามี ไม่งั้น COCO)
+- รอบแรก (อา. 29 พ.ย. 22:00, 98 กล้อง): PCU เฉลี่ย **2.94** vs กล้องเดียวกันใน dataset วันธรรมดา 20:00 = 3.06, 17:00 = 8.91
+- รันซ้ำตอนเช้าเพื่อดู profile 22:00 → 06:00 ที่ dataset ไม่มี
+
+### E15 — Google News (รถติด/อุบัติเหตุ/น้ำท่วม) และ Longdo Traffic ⚠️
+- Google News RSS ช่วง 25–31 ส.ค.: "รถติด กรุงเทพ" 10 ข่าว, "อุบัติเหตุ กรุงเทพ ถนน" 7, "น้ำท่วม กรุงเทพ ถนน" 6 → **น้อยเกินจะใช้**
+- **Longdo Traffic Index API** (`traffic.longdo.com/api/json/traffic/index`, ไม่ต้อง key): ค่าดัชนีรถติดทั้งเมือง 0–10 จาก probe vehicle
+  แต่ **ให้แค่ค่าปัจจุบัน ไม่มี history** (ลอง ?date=, ?time=, /history แล้ว) → เปิด logger ทุก 5 นาทีถึง 09:00 คู่กับ live CCTV
+  สคริปต์ `python -m src.explore.longdo_index --every 5 --until ...` → `api_cache/explore/longdo/index_log.jsonl`
+  → ตอนเช้าเทียบ Longdo index vs CI เฉลี่ยเมืองจาก live CCTV ได้ (external validation แบบ real-time)
+
+### E16 — เซนเซอร์น้ำท่วมถนน BMA (ผ่าน ThaiWater API) ❌ สัปดาห์นั้นไม่มีน้ำท่วมจริง
+สคริปต์: `python -m src.explore.thaiwater_flood` (หา endpoint จาก JS ของ thaiwater.net: `flood_road`, `flood_road_graph?station_id=&date_start=&date_end=`)
+- **262 เซนเซอร์ระดับน้ำบนถนน + พิกัด, ข้อมูลทุก 10 นาที ย้อนหลังได้ตรงสัปดาห์ของเรา** (ดีมากในเชิงแหล่งข้อมูล)
+- แต่ 25–31 ส.ค.: มีข้อมูลแค่ 107 สถานี, ค่าใช้ได้ 27%, **น้ำบนถนน ≥ 5 ซม. แค่ 1 สถานี สูงสุด 5.1 ซม.** (คงที่หลายชม. ทั้งที่ไม่มีฝน → น่าจะ offset ของเซนเซอร์)
+- สรุป: แม้ฝนตกทุกวัน (สูงสุด 13.9 มม./ชม.) **ไม่มีน้ำท่วมถนนจริงในสัปดาห์นี้** → หัวข้อ "น้ำท่วม × รถติด × routing" ทำไม่ได้กับ dataset นี้
+- (ยังใช้เป็น layer ใน dashboard / เปิด live mode ตอนฝนตกได้ เพราะ API real-time)
