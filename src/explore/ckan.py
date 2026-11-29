@@ -25,6 +25,13 @@ PACKAGES = {  # package name -> CKAN host
     "ced0065": "data.bangkok.go.th",
     "igd-23": "data.bangkok.go.th",
     "otp_66_05": "data.go.th",
+    "frd_604efab538e0e": "data.bangkok.go.th",   # fire response-time statistics
+    "frd_6278898a9f6c9": "data.bangkok.go.th",   # fires in slum communities
+    "firestat": "data.bangkok.go.th",
+    "bkkpopulationdistric": "data.bangkok.go.th",
+    "bma": "data.bangkok.go.th",                 # population density
+    "community_household": "data.bangkok.go.th",
+    "frd_5ecf477117ab9": "data.bangkok.go.th",   # vehicles per fire station
 }
 
 
