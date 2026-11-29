@@ -12,7 +12,7 @@
 
 ## TL;DR — อ่านตรงนี้ก่อน (ranking ล่าสุด)
 
-ลองจริงทั้งหมด **17 การทดลอง** (E1–E17 ด้านล่าง) ใช้ API/scrape จริง **~12 แหล่งใหม่**: Traffy Fondue, BMA Open Data (CKAN ~20 ชุด),
+ลองจริงทั้งหมด **19 การทดลอง** (E1–E19 ด้านล่าง) ใช้ API/scrape จริง **~12 แหล่งใหม่**: Traffy Fondue, BMA Open Data (CKAN ~20 ชุด),
 data.go.th (สนข.), Overpass (POI + เส้นทางรถเมล์), Air4Thai, Open-Meteo AQ, bmatraffic.com (live CCTV), Longdo Traffic,
 ThaiWater (เซนเซอร์น้ำท่วมถนน), OSRM, Nominatim, Google News
 
@@ -26,7 +26,7 @@ ThaiWater (เซนเซอร์น้ำท่วมถนน), OSRM, Nomina
 |---|---|---|---|---|---|
 | **1** | **Calibrate ETA กับเวลาเข้าถึงเหตุจริงของ กทม. + coverage ถ่วงประชากร** (E12, E9) | ETA เรา ×1.32 (OSRM) +1.5 นาที = 8.1 นาที ≈ ทางการ 8.5–10 นาที; coverage 10 นาทีตามประชากร 64% → **53% ตอน 17:00** (~600k คนหลุด) | ⭐⭐⭐⭐⭐ | ต่ำ (สคริปต์เสร็จแล้ว ต้องย้ายเข้า `src/routing/coverage.py` + dashboard) | Insight หลักของคลิป: "รถติดตอนเย็นทำให้คน ~6 แสนคนอยู่นอกรัศมี 10 นาที" มีแหล่งอ้างอิงทางการ |
 | **2** | **External validation ของ YOLO** (E4, E10) | BMA นับรถจริง 12 แยก: รถหนัก baseline 13–43% vs จริง 2–9%; OSM bus routes vs bus ที่นับ ρ = 0.39; OTP hourly r = 0.31 | ⭐⭐⭐⭐⭐ | ต่ำ (รันซ้ำหลังได้ fine-tuned → โชว์ before/after) | slide "เราเช็คโมเดลกับข้อมูลจริง 3 แหล่ง" = technical quality ชัดมาก |
-| **3** | **Live CCTV + night hours + Longdo** (E6, E14, E15) | ดึงภาพ live จาก bmatraffic ได้ (352×288 เหมือน dataset), กำลังเก็บกลางคืนทั้งคืน; Longdo index log คู่กัน | ⭐⭐⭐⭐ | กลาง (detector + เทียบ Longdo + ปุ่ม "Live" ใน dashboard) | demo ว้าว + เติมช่วง 21–06 น. ที่ dataset ไม่มี (41% ของไฟไหม้ชุมชนเกิดช่วงนี้ — E13) + นับเป็น scraping แบบ session/interactive |
+| **3** | **Live CCTV + night hours + Longdo** (E6, E14, E15) | เก็บได้ทั้งคืนแล้ว 2,900 ภาพ/99 กล้อง (E19): PCU 22 น. 2.94 → ต่ำสุดตี 3 1.80 → 06 น. 4.58 ต่อกับ 20 น. ของ dataset ได้เนียน = **profile 24 ชม.**; Longdo vs CCTV ρ = 0.25 (กลางคืน Longdo แบน) | ⭐⭐⭐⭐ | กลาง (detector + เทียบ Longdo + ปุ่ม "Live" ใน dashboard) | demo ว้าว + เติมช่วง 21–06 น. ที่ dataset ไม่มี (41% ของไฟไหม้ชุมชนเกิดช่วงนี้ — E13) + นับเป็น scraping แบบ session/interactive |
 | **4** | **Replay เหตุไฟไหม้ทางการ (ชุมชนแออัด มีเวลา)** (E13) | 95 เหตุ, geocode ได้แม่น 40%; ETA calibrated 6.7 นาที, เกิน 10 นาที 16% | ⭐⭐⭐ | ต่ำ | เสริม/แทนข่าว 88 เหตุ (ข่าวไม่มีเวลาเกิดเหตุ) |
 | **5** | **Emergency services: เพิ่มรถพยาบาล** (E17) | router เดิมใช้ได้ทันที: รพ.รัฐ cover ประชากร 8 นาที 32% (17:00) vs รวมเอกชน 68% | ⭐⭐⭐ | ต่ำ | แท็บใหม่ใน dashboard = "additional component" |
 | 6 | Traffy Fondue (E1, E5) | 7,156 เรื่อง/สัปดาห์; traffic+parking vs PCU ρ = 0.20; **ฝน → แจ้งน้ำท่วม lag 2 ชม. ρ = 0.32** | ⭐⭐ | ต่ำ | layer ใน dashboard + 1 insight เรื่อง lag; ไม่พอเป็นหัวข้อหลัก |
