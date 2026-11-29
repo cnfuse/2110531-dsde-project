@@ -106,3 +106,14 @@ model:
     model_file: models/lgbm_ci.txt
     edge_ci_file: data/processed/edge_ci.parquet   # predicted CI per edge x (weekday/weekend, hour)
     cv_file: reports/lgbm_cv.csv
+
+# Topic exploration (src/explore/) — candidate extra data sources, each cached under its own folder
+explore:
+  cache_dir: data/raw/api_cache/explore
+  study_start: "2026-08-25"
+  study_end: "2026-08-31"
+  traffy_url: https://publicapi.traffy.in.th/share/teamchadchart/search
+  air4thai_stations_url: http://air4thai.pcd.go.th/services/getNewAQI_JSON.php
+  air4thai_history_url: http://air4thai.com/forweb/getHistoryData.php
+  openmeteo_aq_url: https://air-quality-api.open-meteo.com/v1/air-quality
+  buffer_m: 500                         # radius for "near a camera"
