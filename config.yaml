@@ -1,0 +1,108 @@
+# Central config — every script reads paths/params from here (via src/config.py)
+
+paths:
+  raw: data/raw
+  images: data/raw/images
+  download: data/raw/download          # original files from the instructor's Google Drive
+  api_cache: data/raw/api_cache        # cached API/scrape responses (never re-fetched if present)
+  interim: data/interim
+  processed: data/processed
+  models: models
+
+source:
+  drive_folder: https://drive.google.com/drive/folders/1k2-KxXe4wbDmFGcGXI-pK7TdSXjBHTni
+  images_zip: cctv_images.zip          # inside paths.download
+  camera_info: cctv_info.csv           # inside paths.download
+
+study_area:
+  place: "Bangkok, Thailand"
+  timezone: "Asia/Bangkok"
+  # lat/lon center used for weather queries
+  center_lat: 13.7563
+  center_lon: 100.5018
+
+osm:
+  network_type: drive
+  graph_file: data/raw/api_cache/osm/bangkok_drive.graphml
+  fire_stations_file: data/raw/api_cache/osm/fire_stations.geojson
+
+  districts_file: data/raw/api_cache/osm/districts.geojson
+
+weather:
+  provider: open-meteo
+  url: https://archive-api.open-meteo.com/v1/archive
+  hourly_vars: [precipitation, rain, temperature_2m, cloud_cover]
+  start_date: "2026-08-25"
+  end_date: "2026-08-31"
+  grid_size: 3                          # n x n points over the camera bounding box
+  cache_dir: data/raw/api_cache/open_meteo
+
+bma_opendata:
+  cache_dir: data/raw/api_cache/bma_opendata
+  files:
+    fire_station.csv: https://data.bangkok.go.th/dataset/8669e805-aa2c-4f22-b01e-a147f7bcbe38/resource/690e43d7-6247-43de-971d-f27cfe03de12/download/fire_station.csv
+    fire_monthly.csv: https://data.bangkok.go.th/dataset/921ea056-ce37-4e02-9632-06cb01b414fb/resource/d3c9c4c7-91dc-4fca-b2ba-02689f9e89be/download/fire.csv
+
+fire_news:
+  cache_dir: data/raw/api_cache/fire_news
+  rss_url: https://news.google.com/rss/search
+  query: "(ไฟไหม้ OR เพลิงไหม้) กรุงเทพ"
+  start_month: "2026-01"
+  end_month: "2026-11"
+
+vision:
+  classes: [car, motorcycle, bus, truck]
+  coco_ids: [2, 3, 5, 7]                # same order as classes, for COCO-pretrained models
+  pcu: {car: 1.0, motorcycle: 0.5, bus: 2.0, truck: 2.0}   # passenger-car units for density
+  base_model: yolo11s.pt                # model that is fine-tuned
+  autolabel_model: yolo11x.pt           # large COCO model used only to pre-annotate the label set
+  img_size: 640
+  conf_threshold: 0.25
+  label_set:
+    dir: data/interim/label_set         # images/ + labels/ in YOLO format
+    per_camera: 8                       # 5 day, 1 dawn/dusk, 2 night
+    val_frac: 0.15                      # split BY CAMERA
+    test_frac: 0.15
+    seed: 42
+  detections_file: data/interim/detections.parquet
+
+graph:
+  edges_file: data/processed/edges.parquet          # GeoParquet, one row per directed edge
+  camera_edges_file: data/processed/camera_edges.parquet
+  betweenness_k: 300                                 # sampled sources for approximate betweenness
+  camera_highways: [motorway, motorway_link, trunk, trunk_link, primary, primary_link,
+                    secondary, secondary_link, tertiary, tertiary_link]
+  camera_max_snap_m: 150
+
+routing:
+  nodes_file: data/processed/nodes.parquet
+  isochrone_minutes: 10
+  # BPR-style congestion factor: t = t0 * (1 + alpha * (v/c)^beta), with v/c = ci * vc_at_ci1
+  # (ci = 1 is the camera's usual peak; at peak v/c = 1.5 -> travel time x1.76)
+  bpr_alpha: 0.15
+  bpr_beta: 4
+  vc_at_ci1: 1.5
+  hours: [6, 20]                       # CCTV covers 06:00-21:00 only
+  coverage_file: data/processed/coverage_nodes.parquet
+  coverage_summary_file: data/processed/coverage_summary.parquet
+
+analysis:
+  baseline_detections_file: data/interim/detections_baseline_coco.parquet   # used only if fine-tuned file is missing
+  camera_hourly_file: data/processed/camera_hourly.parquet
+  ci_ref_quantile: 0.95       # congestion index = hourly PCU / this quantile of the camera's hourly PCU
+  ci_clip: 1.5
+  figures_dir: reports/figures
+
+model:
+  lightgbm:
+    group_split_col: camera_id   # split by camera, never by row
+    n_folds: 5                   # GroupKFold over cameras
+    random_state: 42
+    params: {n_estimators: 300, learning_rate: 0.03, num_leaves: 7, min_child_samples: 200,   # strong reg: only 100 cameras
+             subsample: 0.8, subsample_freq: 1, colsample_bytree: 0.8, reg_lambda: 1.0, verbose: -1}
+    # cameras only sit on motorway..tertiary; trees extrapolate flat, so road classes never seen in
+    # training (residential, service, ...) get their predicted CI scaled by this factor (assumption)
+    unobserved_ci_scale: 0.5
+    model_file: models/lgbm_ci.txt
+    edge_ci_file: data/processed/edge_ci.parquet   # predicted CI per edge x (weekday/weekend, hour)
+    cv_file: reports/lgbm_cv.csv

@@ -1,0 +1,30 @@
+{
+  "scenario": "wd_17",
+  "coverage_before": 0.7262,
+  "new_stations": [
+    {
+      "rank": 1,
+      "lat": 13.8153608,
+      "lon": 100.652404,
+      "district": "บึงกุ่ม",
+      "added_road_km": 911.7,
+      "coverage_after": 0.7556
+    },
+    {
+      "rank": 2,
+      "lat": 13.8618577,
+      "lon": 100.7225082,
+      "district": "คลองสามวา",
+      "added_road_km": 727.1,
+      "coverage_after": 0.779
+    },
+    {
+      "rank": 3,
+      "lat": 13.8116579,
+      "lon": 100.7826162,
+      "district": "มีนบุรี",
+      "added_road_km": 639.6,
+      "coverage_after": 0.7996
+    }
+  ]
+}

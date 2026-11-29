@@ -1,0 +1,9 @@
+base       time_only              MAE 0.178  R2 0.339 ± 0.056
+base       all (current)          MAE 0.179  R2 0.321 ± 0.090
+base       no_length              MAE 0.184  R2 0.286 ± 0.100
+base       road_core              MAE 0.182  R2 0.297 ± 0.087
+strong_reg time_only              MAE 0.180  R2 0.328 ± 0.055
+strong_reg all (current)          MAE 0.177  R2 0.334 ± 0.086
+strong_reg no_length              MAE 0.182  R2 0.304 ± 0.079
+strong_reg road_core              MAE 0.181  R2 0.312 ± 0.068
+strong_reg road_core+hour_x_rank  MAE 0.181  R2 0.312 ± 0.068

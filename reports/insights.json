@@ -1,0 +1,131 @@
+{
+  "events": 88,
+  "free_flow_median_eta_min": 4.98,
+  "weekday_by_hour": [
+    {
+      "hour": 6,
+      "median_eta_min": 5.112,
+      "over_10min": 0.261,
+      "station_changed": 0.0
+    },
+    {
+      "hour": 7,
+      "median_eta_min": 5.412,
+      "over_10min": 0.307,
+      "station_changed": 0.0
+    },
+    {
+      "hour": 8,
+      "median_eta_min": 5.412,
+      "over_10min": 0.307,
+      "station_changed": 0.0
+    },
+    {
+      "hour": 9,
+      "median_eta_min": 5.409,
+      "over_10min": 0.307,
+      "station_changed": 0.0
+    },
+    {
+      "hour": 10,
+      "median_eta_min": 5.417,
+      "over_10min": 0.307,
+      "station_changed": 0.0
+    },
+    {
+      "hour": 11,
+      "median_eta_min": 5.492,
+      "over_10min": 0.307,
+      "station_changed": 0.011
+    },
+    {
+      "hour": 12,
+      "median_eta_min": 5.51,
+      "over_10min": 0.307,
+      "station_changed": 0.011
+    },
+    {
+      "hour": 13,
+      "median_eta_min": 5.511,
+      "over_10min": 0.307,
+      "station_changed": 0.011
+    },
+    {
+      "hour": 14,
+      "median_eta_min": 5.514,
+      "over_10min": 0.307,
+      "station_changed": 0.011
+    },
+    {
+      "hour": 15,
+      "median_eta_min": 5.645,
+      "over_10min": 0.318,
+      "station_changed": 0.057
+    },
+    {
+      "hour": 16,
+      "median_eta_min": 5.709,
+      "over_10min": 0.33,
+      "station_changed": 0.057
+    },
+    {
+      "hour": 17,
+      "median_eta_min": 5.714,
+      "over_10min": 0.33,
+      "station_changed": 0.057
+    },
+    {
+      "hour": 18,
+      "median_eta_min": 5.144,
+      "over_10min": 0.261,
+      "station_changed": 0.045
+    },
+    {
+      "hour": 19,
+      "median_eta_min": 4.989,
+      "over_10min": 0.227,
+      "station_changed": 0.0
+    },
+    {
+      "hour": 20,
+      "median_eta_min": 4.982,
+      "over_10min": 0.227,
+      "station_changed": 0.0
+    }
+  ],
+  "worst_hour_weekday": 17,
+  "max_delay_min_weekday": 2.63,
+  "share_event_hours_station_changed_weekday": 0.017,
+  "coverage_10min": {
+    "free": 0.849,
+    "weekday_worst": 0.729,
+    "weekday_worst_hour": "wd_16"
+  },
+  "worst_districts_wd17": [
+    {
+      "district": "คลองสามวา",
+      "share_len_10min": 0.239,
+      "median_eta_s": 796.226
+    },
+    {
+      "district": "หนองจอก",
+      "share_len_10min": 0.355,
+      "median_eta_s": 679.409
+    },
+    {
+      "district": "ตลิ่งชัน",
+      "share_len_10min": 0.356,
+      "median_eta_s": 662.449
+    },
+    {
+      "district": "สะพานสูง",
+      "share_len_10min": 0.394,
+      "median_eta_s": 655.204
+    },
+    {
+      "district": "บึงกุ่ม",
+      "share_len_10min": 0.442,
+      "median_eta_s": 630.791
+    }
+  ]
+}

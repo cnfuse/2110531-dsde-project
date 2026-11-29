@@ -1,0 +1,169 @@
+# Progress Report — Bangkok CCTV → Fire Truck Routing
+
+อัปเดตต่อท้ายหลังจบแต่ละขั้น (ใหม่สุดอยู่ล่างสุด)
+
+---
+
+## ขั้น 0 — Environment (29 พ.ย. 2026)
+- สร้าง `.venv` ด้วย `uv venv --python 3.11` (Python 3.11.16) + `uv pip install -r requirements.txt`
+- `brew install libomp` (LightGBM บน macOS ต้องใช้)
+- เวอร์ชันหลัก: osmnx 2.1.2, lightgbm 4.7.0, ultralytics 8.4.220, prefect 3.9.5, streamlit 1.67.0, torch 2.15.0 (MPS ใช้ได้บน M2)
+- วิธีใช้: `source .venv/bin/activate` แล้วรันสคริปต์แบบ `python -m src.<module>` จาก root
+
+## ขั้น 1 — ดาวน์โหลด + แตกภาพ
+- `gdown --folder` → `data/raw/download/` (`cctv_images.zip` 1.59 GB, `cctv_info.csv`)
+- `python -m src.pipeline.extract_images` → `data/raw/images/<camera_id>/` 61,319 ภาพ ตรงกับ `image_count` ใน CSV ทุกกล้อง
+
+## ขั้น 2 — Inventory + Cleaning
+สคริปต์: `python -m src.pipeline.build_inventory` (~1 นาที)
+
+| Output | เนื้อหา |
+|---|---|
+| `data/processed/cameras.parquet` | 100 กล้อง: id, ชื่อจุด TH/EN, lat/lon (ตัด ip_address ทิ้ง) |
+| `data/interim/image_inventory.parquet` | ทุกไฟล์ + flag คุณภาพ (is_jpeg, is_blank, is_frozen, brightness, contrast) |
+| `data/processed/images_clean.parquet` | เฉพาะภาพใช้ได้ 60,815 ภาพ + date/hour/weekday/is_weekend/light |
+
+ข้อค้นพบ:
+- ภาพเสีย 504 ไฟล์ = PNG ขาวล้วน ทั้งหมดอยู่ช่วง **07:00–08:59** ทุกกล้องพร้อมกัน → ระบบ BMA ล่ม ไม่ใช่กล้องรายตัว (ชั่วโมงเร่งด่วนเช้ามีข้อมูลน้อยลงเล็กน้อย)
+- ไม่มีกล้องค้างภาพเดิม (md5 ซ้ำติดกัน = 0)
+- ช่วงข้อมูล อ. 25 – จ. 31 ส.ค. 2026 → weekend = ส. 29, อา. 30 (2 วัน)
+- ความละเอียดไม่เท่ากัน: 352×288 (ส่วนใหญ่), 348×261 (608), 246×205 (33) → ต้อง resize ตอน YOLO (ultralytics letterbox ให้อยู่แล้ว)
+- ภาพกลางคืน (หลัง 19:00) สว่างเฉลี่ย 96 vs กลางวัน 114 — ไม่มืดมาก (ไฟถนน) น่าจะตรวจจับได้
+
+## ขั้น 3 — Web scraping / API (4 แหล่ง)
+| แหล่ง | สคริปต์ | Cache (`data/raw/api_cache/`) | Output |
+|---|---|---|---|
+| OSM (OSMnx/Overpass) | `src/scraping/osm.py` | `osm/bangkok_drive.graphml` (159,766 nodes / 343,000 edges, มี speed_kph + travel_time), `osm/fire_stations.geojson` (29), `osm/districts.geojson` (50 เขต) | — |
+| BMA Open Data (CKAN) | `src/scraping/bma_opendata.py` | `bma_opendata/fire_station.csv` (**48 สถานีทางการ** + lat/lon), `fire_monthly.csv` (สถิติไฟไหม้รายเดือน 2555–2557) | — |
+| Open-Meteo archive | `src/scraping/weather.py` | `open_meteo/*.json` (grid 3×3 ครอบพื้นที่กล้อง) | `data/processed/weather_hourly.parquet` |
+| Google News RSS (ข่าวไฟไหม้จริง) | `src/scraping/fire_news.py` | `fire_news/rss_<week>.xml` (48 สัปดาห์ ม.ค.–พ.ย. 2569) | `data/interim/fire_news_all.parquet`, `data/processed/fire_events.parquet` |
+
+ข้อค้นพบ / การตัดสินใจ:
+- **ใช้สถานีดับเพลิงจาก BMA (48) เป็นหลัก** — OSM มีแค่ 29 แห่งและ tag ไม่ครบ ใช้ OSM ไว้ cross-check
+- ฝนช่วง 25–31 ส.ค.: ตกทุกวัน, หนักสุด 13.9 มม./ชม. (27 ส.ค.) → ใช้เป็น feature/วิเคราะห์ฝน vs รถติดได้
+- ข่าวไฟไหม้: 374 หัวข่าว → ระบุเขตได้ 146 → **88 เหตุการณ์** (เขต × วัน) ม.ค.–พ.ย. 2569; geocode ระดับ centroid ของเขต
+  - ข้อจำกัด: ชื่อ "ลาดพร้าว" ตรงทั้งเขตและชื่อถนน (ถนนลาดพร้าวผ่านหลายเขต) → เขตลาดพร้าวนับเกินจริง
+- Google News rate limit (429) → เพิ่ม backoff + หน่วง 4 วิ/คำขอ, cache ทุกสัปดาห์จึงรันต่อได้
+- OSM `admin_level=6` คืนอำเภอจังหวัดข้างเคียงมาด้วย (337) → กรองเฉพาะชื่อขึ้นต้น "เขต" = 50 เขต ✔
+
+## ขั้น 4 — Vision (YOLO)
+**Label set** — `python -m src.vision.prepare_label_set` → `data/interim/label_set/` (รูปแบบ ultralytics + `data.yaml`, `manifest.csv`)
+- 800 ภาพ = 8/กล้อง (กลางวัน 5, รุ่งเช้า/โพล้เพล้ 1, กลางคืน 2) กระจายคนละวัน
+- **split ตามกล้อง**: train 70 กล้อง (560 ภาพ) / val 15 (120) / test 15 (120) → ไม่มีกล้องรั่วข้าม split
+- pre-annotate ด้วย YOLO11x (COCO) → เฉลี่ย 6.7 กล่อง/ภาพ: car 3,954 · truck 794 · motorcycle 499 · bus 149
+- ⚠️ **label เป็นร่าง ต้องตรวจแก้ด้วยมือก่อนเทรน** (Label Studio / Roboflow / CVAT) จุดที่เห็นจากการสุ่มดู:
+  - กระบะถูกนับเป็น `truck` (นิยาม COCO) → ต้องกำหนดกติกา แนะนำ: กระบะ = car, truck = รถบรรทุก 6 ล้อขึ้นไป
+  - มอเตอร์ไซค์ไกล ๆ หลุด หรือถูกนับเป็น car
+  - รถจอดริมทางก็ถูกนับ (ยอมรับได้ — ยังกินพื้นที่ถนน)
+
+**Colab notebooks** (เรียกโค้ดเดียวกับ `src/vision/` ไม่ copy logic)
+- `notebooks/colab/01_train_yolo.ipynb` — fine-tune YOLO11s 100 epochs, aug แสง (hsv_v 0.5), ประเมิน mAP บน **กล้อง test**
+- `notebooks/colab/02_inference_all.ipynb` — รัน `best.pt` ทั้ง 60,815 ภาพ → `detections.parquet` (resume ได้, checkpoint ทุก 2,000)
+- สิ่งที่ต้องอัปขึ้น Drive `MyDrive/bkk-fire-routing/`: `code.zip`, `label_set.zip`, `cctv_images.zip`, `images_clean.parquet`
+
+**Output ต่อภาพ** (`src/vision/infer.py`): n_car, n_motorcycle, n_bus, n_truck, n_total, **pcu** (car 1, moto 0.5, bus/truck 2), **occupancy** (พื้นที่กล่องรวม / พื้นที่ภาพ), mean_conf — ไม่เก็บ crop / ไม่อ่านป้ายทะเบียน
+
+**Baseline (ระหว่างรอ fine-tune)**: รัน YOLO11s COCO pretrained บนเครื่อง (M2/MPS) → `data/interim/detections_baseline_coco.parquet`
+- ใช้ 2 อย่าง: (1) ให้ขั้น analysis/LightGBM/routing/dashboard ต่อสายได้เลย (2) เป็นตัวเทียบ before/after fine-tune ในรายงาน
+- **ไม่ใช่โมเดลส่งงาน** — เมื่อได้ `detections.parquet` จาก Colab ให้ชี้ downstream ไปไฟล์นั้น
+- ปัญหาที่เจอ: ส่ง path ให้ ultralytics ช้ามาก (~280 ms/ภาพ) → โหลดภาพเองด้วย cv2 ก่อน เหลือ ~47 ms/ภาพ; batch 64 ทำ MPS OOM → ใช้ 16
+
+## ขั้น 5 — Road graph features + Router
+`python -m src.routing.graph` (~8 นาที — ส่วนใหญ่คือ betweenness)
+- `edges.parquet` 343,000 edges: highway, lanes (เติมค่าหายด้วย median ตามประเภทถนน + flag), speed_kph, travel_time,
+  **betweenness** (approx, k=300 sources, ถ่วงด้วย travel_time), dist_center_km, district
+- `nodes.parquet` 159,766 nodes
+- `camera_edges.parquet`: snap กล้อง → ถนนสายหลักที่ใกล้สุด — **ครบ 100/100 ภายใน 22 ม.** (median 2.6 ม.)
+  ถนนของกล้อง: primary 45, secondary 43, tertiary 11, trunk 1
+- ⚠️ 86% ของ edge เป็น residential แต่ไม่มีกล้องบนถนนประเภทนี้เลย → ตั้งสมมติฐานชัด ๆ ใน config:
+  `unobserved_ci_scale: 0.5` (ถนนประเภทที่ไม่มีกล้อง ใช้ CI ที่ทำนาย × 0.5) + flag `ci_extrapolated`
+
+Router (`src/routing/router.py`) ใช้ `scipy.sparse.csgraph.dijkstra` (C) แทน networkx:
+- edge time = `t0 × (1 + 0.15 × (CI × 1.5)^4)` (BPR; CI=1 → ×1.76)
+- **เลือกสถานี**: Dijkstra ครั้งเดียวบนกราฟกลับทิศจากจุดเกิดเหตุ → ได้ ETA ของทั้ง 48 สถานีพร้อมกัน + path
+- **coverage**: multi-source Dijkstra จาก 48 สถานี (`min_only=True`) → ETA สถานีที่ใกล้ที่สุดของทุก node
+- ความเร็ว: โหลด 1.5 วิ · route 0.17 วิ · coverage ทั้งเมือง 0.16 วิ/scenario → ใช้ใน dashboard แบบ interactive ได้
+- ทดสอบ (ถนนโล่ง): ราชประสงค์ → สถานีพญาไท 3.1 กม. 3.3 นาที · node ไปไม่ถึง 0.3% (ชิ้นถนนที่ขาดจากกราฟหลัก)
+
+## โค้ดที่เขียนเสร็จแล้ว รอข้อมูล detection ครบ
+- `src/analysis/camera_hourly.py` — รวมเป็นกล้อง × วัน × ชั่วโมง, **congestion index (CI) = PCU / P95 ของกล้องนั้น**
+  (แก้ปัญหากล้องแต่ละตัว zoom/มุมต่างกัน → เทียบกันได้), join ฝนจาก grid ที่ใกล้สุด, ตัดชั่วโมง 21 (มีภาพเดียว/วัน)
+- `src/analysis/patterns.py` — กราฟ 5 รูป + `reports/analysis_summary.json` (profile, KMeans cluster กล้อง, ผลของฝนแบบ paired, vehicle mix)
+- `src/analysis/density_model.py` — LightGBM + GroupKFold(5) ตามกล้อง เทียบกับ baseline 3 แบบ → ทำนาย CI ทุก edge × 15 ชม. × วันธรรมดา/หยุด
+- `src/routing/coverage.py` — % ความยาวถนนที่ถึงใน 5/8/10/15 นาที ต่อ scenario และต่อเขต
+- `src/pipeline/flow.py` — Prefect flow ครบทุกขั้น (`python -m src.pipeline.flow`)
+- `dashboard/app.py` — Streamlit 5 แท็บ: ภาพรวม · แนะนำเส้นทาง (คลิกแผนที่/เลือกข่าวไฟไหม้) · coverage 10 นาทีรายเขต · เหตุไฟไหม้จริง · โมเดล
+- `README.md`
+
+## ขั้น 6 — Analysis (ผลจาก baseline COCO — ตัวเลขจะเปลี่ยนเมื่อได้โมเดล fine-tune)
+`python -m src.analysis.camera_hourly && python -m src.analysis.patterns` → `reports/figures/01–05`, `reports/analysis_summary.json`
+- 10,305 กล้อง-ชั่วโมง (100 กล้อง × 7 วัน × 06–20 น.)
+- **วันธรรมดา**: ติดตั้งแต่ 07:00 แล้วทรงตัวทั้งวัน, พีค **17:00** (CI 0.77) · **เสาร์–อาทิตย์**: ค่อย ๆ ขึ้นจนพีค **12:00** (0.68), เช้าโล่งกว่ามาก (06:00 CI 0.27 vs 0.53)
+- **KMeans 3 กลุ่ม** (profile วันธรรมดา): flat all-day 52 กล้อง · evening-peak + กลางวันคึก 29 · evening-peak + กลางวันเงียบ 19
+- **ฝน** (paired: กล้องเดียวกัน ชั่วโมงเดียวกัน ฝน vs ไม่ฝน, 1,153 คู่): CI ต่ำลงเล็กน้อย −0.016 (Wilcoxon p<0.001)
+  → ไม่ได้แปลว่าฝนทำให้รถน้อยลง น่าจะเป็นเพราะ detector พลาดมากขึ้นตอนฝน/แสงสะท้อน (ต้องดูซ้ำหลัง fine-tune)
+- สัดส่วนรถ: car 73.5% · truck 13.8% · motorcycle 7.6% · bus 5.1% — **มอเตอร์ไซค์ต่ำเกินจริงมาก** (baseline พลาด)
+- กล้องที่รถเยอะสุด (PCU/ภาพ): #277 อนุสาวรีย์ชัยฯ 18.3 · #11 ราชวิถี 17.9 · #112 เทียมร่วมมิตร 17.5
+
+⚠️ **ข้อจำกัดสำคัญของ baseline** (ตรวจด้วยตาแล้ว — เทียบภาพ 17:30 vs 19:30):
+1. **กลางคืนตรวจจับตก**: CI ร่วงจาก 0.77 (17:00) → 0.31 (19:00) ส่วนใหญ่เป็น artifact ไม่ใช่รถหายจริง
+   (กล้อง #277 19:30 มีกลุ่มไฟหน้ารถหนาแน่นแต่ตรวจได้แค่ 7 คัน เทียบ 15 ตอน 17:30) → **ผล 18–20 น. ยังเชื่อไม่ได้**
+2. **False positive คงที่**: ป้ายเหลือง/อาคาร → truck, ไฟจราจร → motorcycle (เห็นในกล้อง #277, #11) — นับเพิ่มทุกภาพ
+→ ทั้งสองข้อคือเหตุผลหลักที่ต้อง fine-tune (label set มีภาพกลางคืน 200 ภาพ) — ตอนรีวิว label ให้ลบกล่องพวกนี้ทิ้ง
+
+## ขั้น 7 — LightGBM (ประมาณ CI ถนนที่ไม่มีกล้อง)
+`python -m src.analysis.density_model` → `models/lgbm_ci.txt`, `data/processed/edge_ci.parquet`, `reports/lgbm_cv.csv`, `lgbm_importance.csv`
+
+GroupKFold 5 fold **ตามกล้อง** (ทุกคะแนนมาจากกล้องที่โมเดลไม่เคยเห็น):
+
+| โมเดล | MAE | R² |
+|---|---|---|
+| **LightGBM** (regularize แรง) | **0.177** ± 0.016 | **0.334** ± 0.097 |
+| baseline: mean ตาม hour × weekend × highway | 0.179 | 0.330 |
+| baseline: mean ตาม hour | 0.189 | 0.265 |
+| baseline: ค่าเฉลี่ยรวม | 0.228 | −0.007 |
+
+Ablation (`reports/lgbm_ablation.txt`): เฉพาะ feature เวลา R² 0.339 ≈ ใส่ feature ถนนครบ 0.334
+- **ข้อค้นพบที่ต้องรายงานตรง ๆ**: feature ถนน (lanes, betweenness, ประเภทถนน) **แทบไม่ช่วย** ทำนายกล้องใหม่
+  เหตุผล: CI ถูก normalize ต่อกล้อง → ตัดความต่าง "ระดับ" ระหว่างถนนทิ้งไปแล้ว เหลือแค่ "รูปทรง" ตามเวลาซึ่งคล้ายกันทุกถนน
+  และมีแค่ 100 กล้อง (ใน config แรก feature `length` ได้ importance สูงอันดับ 2 = กำลังจำว่าเป็นกล้องไหน → เปลี่ยนเป็น regularize แรง: num_leaves 7, min_child_samples 200)
+- ทางปรับ (ถ้ามีเวลา): ทำนาย cluster ของ profile แทน CI, หรือหา target ที่เทียบกันได้ข้ามกล้อง (เช่น นับรถเฉพาะใน ROI ช่องจราจร)
+
+## ขั้น 8 — Routing, coverage, insights
+`python -m src.routing.coverage` (10 วิ, 31 scenarios) · `python -m src.analysis.insights` · `python -m src.routing.new_stations`
+
+**Coverage 10 นาที** (% ความยาวถนนใน กทม. ที่สถานีใดสถานีหนึ่งไปถึงใน 10 นาที):
+- ถนนโล่ง **84.9%** → วันธรรมดาแย่สุด **16:00–17:00 = 72.9%** (−12 pt) · เสาร์–อาทิตย์แย่สุด 12:00 = 78.9%
+- ETA มัธยฐานทั้งเมือง 5.8 → 7.0 นาที
+- เขตที่แย่สุดตอน 17:00 วันธรรมดา: **คลองสามวา 24%** · หนองจอก 36% · ตลิ่งชัน 36% · สะพานสูง 39% · บึงกุ่ม 44%
+
+**Replay เหตุไฟไหม้จริง 88 เหตุ** (จากข่าว) ทุกชั่วโมง:
+- ETA มัธยฐาน 5.0 นาที (ถนนโล่ง) → 5.7 นาที (17:00) · เหตุที่ไปไม่ทัน 10 นาที 23% → **33%**
+- ความล่าช้าสูงสุดจากรถติด +2.6 นาที
+- **สถานีที่ดีที่สุดเปลี่ยนเพราะรถติดแค่ 1.7% ของกรณี** → ในทางปฏิบัติ "ส่งจากสถานีใกล้สุด" ยังถูกเกือบเสมอ
+  สิ่งที่รถติดเปลี่ยนจริงคือ **เส้นทาง** และ **เวลาไปถึง** (ซึ่งตัดสินว่าทัน 10 นาทีหรือไม่)
+
+**ควรตั้งสถานีใหม่ที่ไหน** (greedy maximal coverage, วันธรรมดา 17:00, ผู้สมัคร 1,500 จุดบนถนนสายหลัก):
+1. บึงกุ่ม (13.815, 100.652) +912 กม. ถนน
+2. คลองสามวา (13.862, 100.723) +727 กม.
+3. มีนบุรี (13.812, 100.783) +640 กม.
+→ coverage 72.9% → **80.0%** ด้วย 3 สถานี — ทั้งหมดอยู่ฝั่งตะวันออก (เขตชานเมืองที่โตเร็ว สถานีห่าง)
+
+ข้อจำกัด routing: ความเร็วถนนโล่งมาจาก OSMnx (เติมตามประเภทถนน) ซึ่งมองโลกในแง่ดี → ETA สัมบูรณ์ต่ำกว่าจริง
+แต่การเปรียบเทียบระหว่างชั่วโมง/เขตยังใช้ได้; รถดับเพลิงไม่ได้รับสิทธิ์เบี่ยงหลบรถติดในโมเดล (สมมติฐานอนุรักษ์นิยม)
+
+## ขั้น 9 — Pipeline + Dashboard
+- `python -m src.pipeline.flow` — **รันจบ end-to-end ใน 2 นาที 23 วินาที** ทุก task `Completed` (มี cache) + เพิ่ม task new_stations, insights
+- `streamlit run dashboard/app.py` — ทดสอบด้วย `streamlit.testing.AppTest`: ไม่มี exception, เปลี่ยนชั่วโมง/วัน/เลือกเหตุจากข่าวแล้วค่าอัปเดต
+  - แท็บ: ภาพรวม (แผนที่ CI กล้อง) · แนะนำเส้นทาง (คลิกแผนที่ → สถานีเรียงตาม ETA, เส้นทางรถติด vs ถนนโล่ง, ETA ตลอดวัน)
+    · ความครอบคลุม 10 นาที (choropleth รายเขต + สถานีใหม่ที่เสนอ) · เหตุไฟไหม้จริง · โมเดล
+  - ยังไม่ได้เปิดดูใน browser จริง (เช็คแค่ว่ารันผ่าน) → ควรเปิดดู layout ก่อนอัดคลิป
+
+---
+
+## 📋 สิ่งที่ต้องทำต่อ (เรียงตามความสำคัญ)
+1. **รีวิว label 800 ภาพ** (`data/interim/label_set/`) ใน Label Studio/Roboflow — กติกา: กระบะ = car, ลบ false positive (ป้าย/ไฟจราจร), เพิ่มมอเตอร์ไซค์/รถกลางคืนที่หลุด — *นี่คือคอขวดของงานทั้งหมด*
+2. อัปขึ้น Drive แล้วรัน `notebooks/colab/01_train_yolo.ipynb` → `02_inference_all.ipynb` → วาง `detections.parquet` ใน `data/interim/`
+3. `python -m src.pipeline.flow --skip-vision` → ทุกตัวเลข/กราฟ/dashboard อัปเดตเอง; เทียบ baseline vs fine-tuned (กลางคืน, มอเตอร์ไซค์, ผลของฝน)
+4. เปิด dashboard ดูใน browser, เตรียม storyline คลิป (ส 5 ธ.ค.)
+5. git commit (ยังไม่ได้ commit อะไรเลย — รอคุณสั่ง)

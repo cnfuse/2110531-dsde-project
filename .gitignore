@@ -1,0 +1,23 @@
+# data & models (large, not versioned) — keep folder structure via .gitkeep
+data/**/*
+!data/**/
+!data/**/.gitkeep
+models/*
+!models/.gitkeep
+runs/
+*.pt
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# misc
+.DS_Store
+.env
+.streamlit/secrets.toml
+
+# OSMnx HTTP cache (created in cwd)
+cache/
