@@ -23,7 +23,7 @@ def cache_dir(source: str):
 
 
 def get_cached(source: str, url: str, params: dict | None = None, name: str | None = None,
-               sleep: float = 0.5, retries: int = 3) -> str:
+               sleep: float = 0.5, retries: int = 3, verify: bool = True) -> str:
     """GET url once and cache the body as text; later calls read the cache."""
     key = name or hashlib.md5((url + json.dumps(params or {}, sort_keys=True)).encode()).hexdigest()
     f = cache_dir(source) / key
@@ -31,7 +31,7 @@ def get_cached(source: str, url: str, params: dict | None = None, name: str | No
         return f.read_text()
     for i in range(retries):
         try:
-            r = requests.get(url, params=params, headers=UA, timeout=60)
+            r = requests.get(url, params=params, headers=UA, timeout=60, verify=verify)
             if r.status_code == 429:
                 time.sleep(10 * (i + 1))
                 continue
