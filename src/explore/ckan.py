@@ -32,6 +32,9 @@ PACKAGES = {  # package name -> CKAN host
     "bma": "data.bangkok.go.th",                 # population density
     "community_household": "data.bangkok.go.th",
     "frd_5ecf477117ab9": "data.bangkok.go.th",   # vehicles per fire station
+    "hospitalgov": "data.bangkok.go.th",
+    "hospitalprivate": "data.bangkok.go.th",
+    "bmahospital": "data.bangkok.go.th",
 }
 
 
