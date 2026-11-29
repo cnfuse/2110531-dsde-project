@@ -97,7 +97,7 @@
 
 ### E9 — ตรวจ router กับ OSRM ✅ เจอ bias ที่ควรแก้
 สคริปต์: `python -m src.explore.osrm_check` (OSRM public demo, 88 เหตุไฟไหม้จริง, สถานีที่ router เราเลือก)
-- ระยะทางใกล้เคียง (median ratio km ours/OSRM ≈ 0.9–1.0), เวลาสัมพันธ์กันสูง **r = 0.97**
+- ระยะทางใกล้เคียง (median ratio km ours/OSRM = 0.93, IQR 0.89–1.00), เวลาสัมพันธ์กันสูง **r = 0.97**
 - แต่ **ETA ถนนโล่งของเราเร็วกว่า OSRM ~24%** (median 5.0 vs 7.4 นาที, ratio 0.76) — OSRM คิด turn penalty + ไฟแดง, OSMnx travel_time ไม่คิด
 - ข้อเสนอ: (ก) calibrate t0 × 1.3 หรือใส่ intersection delay ต่อ node, (ข) อ้างว่ารถดับเพลิงเปิดไซเรนเร็วกว่ารถทั่วไป — ต้องเลือกและเขียนให้ชัด
   → ตัวเลข "coverage 10 นาที 84.9% → 72.9%" ในตอนนี้ **มองโลกในแง่ดีเกินไป**
