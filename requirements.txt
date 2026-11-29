@@ -35,3 +35,4 @@ prefect>=2.16
 streamlit>=1.33
 folium>=0.16
 streamlit-folium>=0.20
+openpyxl
