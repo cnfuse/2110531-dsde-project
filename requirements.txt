@@ -36,3 +36,7 @@ streamlit>=1.33
 folium>=0.16
 streamlit-folium>=0.20
 openpyxl
+
+# hand-drawing road zones (annotations/labelme); onnxruntime is an unlisted labelme import
+labelme>=6.3
+onnxruntime

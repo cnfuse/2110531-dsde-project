@@ -1,0 +1,120 @@
+{
+ "version": "6.3.1",
+ "flags": {},
+ "shapes": [
+  {
+   "label": "road",
+   "points": [
+    [
+     181.5,
+     67.5
+    ],
+    [
+     192.5,
+     76.5
+    ],
+    [
+     203.5,
+     94.5
+    ],
+    [
+     214.5,
+     130.5
+    ],
+    [
+     236.5,
+     211.5
+    ],
+    [
+     247.5,
+     256.5
+    ],
+    [
+     236.5,
+     265.5
+    ],
+    [
+     38.5,
+     265.5
+    ],
+    [
+     27.5,
+     256.5
+    ],
+    [
+     27.5,
+     175.5
+    ],
+    [
+     148.5,
+     76.5
+    ],
+    [
+     170.5,
+     67.5
+    ]
+   ],
+   "group_id": null,
+   "description": "",
+   "shape_type": "polygon",
+   "flags": {},
+   "mask": null
+  },
+  {
+   "label": "crosswalk",
+   "points": [
+    [
+     88.0,
+     247.68
+    ],
+    [
+     218.24,
+     247.68
+    ],
+    [
+     218.24,
+     288.0
+    ],
+    [
+     88.0,
+     288.0
+    ]
+   ],
+   "group_id": null,
+   "description": "",
+   "shape_type": "polygon",
+   "flags": {},
+   "mask": null
+  },
+  {
+   "label": "box_junction",
+   "points": [
+    [
+     0.0,
+     172.79999999999998
+    ],
+    [
+     130.24,
+     169.92
+    ],
+    [
+     105.6,
+     230.4
+    ],
+    [
+     0.0,
+     224.64000000000001
+    ]
+   ],
+   "group_id": null,
+   "description": "",
+   "shape_type": "polygon",
+   "flags": {},
+   "mask": null
+  }
+ ],
+ "imagePath": "../../data/interim/backgrounds/150.jpg",
+ "imageData": null,
+ "imageHeight": 288,
+ "imageWidth": 352
+}

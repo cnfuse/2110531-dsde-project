@@ -1,0 +1,60 @@
+{
+ "version": "6.3.1",
+ "flags": {},
+ "shapes": [
+  {
+   "label": "road",
+   "points": [
+    [
+     181.5,
+     94.5
+    ],
+    [
+     247.5,
+     175.5
+    ],
+    [
+     269.5,
+     256.5
+    ],
+    [
+     258.5,
+     265.5
+    ],
+    [
+     181.5,
+     265.5
+    ],
+    [
+     126.5,
+     238.5
+    ],
+    [
+     115.5,
+     229.5
+    ],
+    [
+     115.5,
+     94.5
+    ],
+    [
+     126.5,
+     85.5
+    ],
+    [
+     159.5,
+     76.5
+    ]
+   ],
+   "group_id": null,
+   "description": "",
+   "shape_type": "polygon",
+   "flags": {},
+   "mask": null
+  }
+ ],
+ "imagePath": "../../data/interim/backgrounds/137.jpg",
+ "imageData": null,
+ "imageHeight": 288,
+ "imageWidth": 352
+}

@@ -1,0 +1,13 @@
+road
+lane_1
+lane_2
+lane_3
+lane_4
+lane_5
+lane_6
+lane_7
+lane_8
+shoulder
+sidewalk
+crosswalk
+box_junction

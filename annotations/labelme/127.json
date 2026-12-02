@@ -1,0 +1,94 @@
+{
+ "version": "6.3.1",
+ "flags": {},
+ "shapes": [
+  {
+   "label": "road",
+   "points": [
+    [
+     214.5,
+     94.5
+    ],
+    [
+     225.5,
+     112.5
+    ],
+    [
+     236.5,
+     148.5
+    ],
+    [
+     247.5,
+     211.5
+    ],
+    [
+     247.5,
+     256.5
+    ],
+    [
+     236.5,
+     265.5
+    ],
+    [
+     181.5,
+     265.5
+    ],
+    [
+     126.5,
+     220.5
+    ],
+    [
+     126.5,
+     193.5
+    ],
+    [
+     148.5,
+     94.5
+    ],
+    [
+     159.5,
+     85.5
+    ],
+    [
+     192.5,
+     76.5
+    ]
+   ],
+   "group_id": null,
+   "description": "",
+   "shape_type": "polygon",
+   "flags": {},
+   "mask": null
+  },
+  {
+   "label": "crosswalk",
+   "points": [
+    [
+     158.4,
+     63.36
+    ],
+    [
+     204.16,
+     63.36
+    ],
+    [
+     204.16,
+     86.39999999999999
+    ],
+    [
+     158.4,
+     86.39999999999999
+    ]
+   ],
+   "group_id": null,
+   "description": "",
+   "shape_type": "polygon",
+   "flags": {},
+   "mask": null
+  }
+ ],
+ "imagePath": "../../data/interim/backgrounds/127.jpg",
+ "imageData": null,
+ "imageHeight": 288,
+ "imageWidth": 352
+}
