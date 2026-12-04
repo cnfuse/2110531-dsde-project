@@ -3,13 +3,15 @@
     python -m src.analysis.road_flags        # needs src.vision.count_targets to have run
 
 ped_on_road   1 = a pedestrian (riders excluded) stands on the carriageway outside any crosswalk.
-              Foot point = bottom-centre of the person box; carriageway = road ∪ lane_* ∪ box_junction,
-              minus crosswalk and sidewalk; person conf >= 0.5, not cut by the frame edge. Blank when the camera has no road/lane polygons.
-lane_crossing 1 = a car or bus straddles two lanes: its ground point (bottom-centre of the box) lies within
+              Foot point = bottom-centre of the person box; carriageway = lane polygons (gaps between them
+              closed) ∪ box_junction, minus crosswalk and sidewalk; person conf >= 0.5, not cut by the frame
+              edge. The coarse `road` class is NOT used. Blank when the camera has no lane polygons.
+lane_crossing 1 = a car or bus straddles two lanes: its footprint centre (box centre x, 25 % of box height above the bottom) lies within
               10 % of the lane's width (at that image row) from a line shared with another lane.
               Skipped: vehicles < 7 % of frame height or where the lane is < ~20 px wide (too far to judge),
               and boxes / people cut off by the frame edge.
               Frames are ~10 min apart, so this is "straddling in this frame", not a tracked lane change.
+              Each lane polygon is its own lane (labels lane_1..N are ignored; we only ask "across two lanes?").
               Blank when the camera has < 2 lane polygons.
 lane_crossing_moto  same test for motorcycles (kept apart: riding on lane lines is routine in Bangkok).
 
@@ -27,6 +29,7 @@ W, H = 704, 576          # raster for zone masks (normalised coords, 2x the usua
 NEAR_LINE = 0.1         # ground point within 10 % of a lane's width from the line = sitting on the line
 MIN_LANE_PX = 40         # judge only where a lane is >= 40 raster px (~20 px in the 352-wide frame) wide; far away = unreliable
 GAP_PX = 14              # gaps between hand-drawn lanes up to this (raster px) are closed
+FOOT_UP = 0.25           # footprint centre ~ 25 % of box height above its bottom edge (works for side views too)
 MIN_BOX_H = 0.07         # vehicles shorter than 7 % of the frame height are too far to judge
 EDGE = 0.01              # boxes touching the frame edge are cut off -> their bottom is not the ground line
 PED_CONF = 0.5           # weaker "people" on the carriageway are mostly riders whose bike was missed (night)
@@ -41,21 +44,21 @@ def masks(zones: dict, cam: str) -> tuple[np.ndarray | None, np.ndarray | None]:
                 cv2.fillPoly(m, [np.round(np.array(poly) * [W, H]).astype(np.int32)], value)
         return m
 
-    lane_kinds = sorted((k for k in zones if k.startswith("lane_") and cam in zones[k]),
-                        key=lambda k: int(k.split("_")[1]))
-    road = None
-    if any(cam in zones.get(k, {}) for k in ["road", *lane_kinds]):
-        road = fill(["road", "box_junction", *lane_kinds]).astype(bool)
-        road &= ~fill(["crosswalk", "sidewalk"]).astype(bool)
-    lanes = None
-    if len(lane_kinds) >= 2:
-        # hand-drawn lanes leave gaps / overlaps on the lines: give every pixel near any lane to the
-        # *nearest* lane, so neighbouring lanes always share a clean boundary
-        ids = [int(k.split("_")[1]) for k in lane_kinds]
-        dist = np.stack([cv2.distanceTransform((fill([k]) == 0).astype(np.uint8), cv2.DIST_L2, 3)
-                         for k in lane_kinds])
-        lanes = np.array(ids, np.uint8)[dist.argmin(0)]
-        lanes[dist.min(0) > GAP_PX] = 0
+    # every lane polygon is its own lane, whatever its lane_N label: we only ask "across two lanes?",
+    # not "which lane", so duplicate / skipped numbers do not matter. The coarse `road` class is not used.
+    polys = [p for k in zones if k.startswith("lane_") for p in zones[k].get(cam, [])]
+    if not polys:
+        return None, None
+    one = lambda p: cv2.fillPoly(np.zeros((H, W), np.uint8), [np.round(np.array(p) * [W, H]).astype(np.int32)], 1)
+    # hand-drawn lanes leave gaps / overlaps on the lines: give every pixel near any lane to the
+    # *nearest* lane, so neighbouring lanes always share a clean boundary
+    dist = np.stack([cv2.distanceTransform((one(p) == 0).astype(np.uint8), cv2.DIST_L2, 3) for p in polys])
+    lanes = (dist.argmin(0) + 1).astype(np.uint8)
+    lanes[dist.min(0) > GAP_PX] = 0
+    road = (lanes > 0) | fill(["box_junction"]).astype(bool)
+    road &= ~fill(["crosswalk", "sidewalk"]).astype(bool)
+    if len(polys) < 2:
+        lanes = None
     return road, lanes
 
 
@@ -74,7 +77,7 @@ def straddles(b: pd.DataFrame, lanes: np.ndarray) -> np.ndarray:
         return out
     cut = clipped(b) | ((b.y2 - b.y1) < MIN_BOX_H).to_numpy()   # too small = too far to place on a lane
     gx = np.clip((((b.x1 + b.x2) / 2) * W).astype(int).to_numpy(), 0, W - 1)
-    gy = np.clip(((b.y2 - 0.03 * (b.y2 - b.y1)) * H).astype(int).to_numpy(), 0, H - 1)
+    gy = np.clip(((b.y2 - FOOT_UP * (b.y2 - b.y1)) * H).astype(int).to_numpy(), 0, H - 1)
     for i, (x, y) in enumerate(zip(gx, gy)):
         lane = lanes[y, x]
         if cut[i] or lane == 0:

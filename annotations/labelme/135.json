@@ -1,65 +1,7 @@
 {
-  "version": "6.3.1",
+  "version": "7.11.1",
   "flags": {},
   "shapes": [
-    {
-      "label": "road",
-      "points": [
-        [
-          181.5,
-          67.5
-        ],
-        [
-          203.5,
-          85.5
-        ],
-        [
-          225.5,
-          157.5
-        ],
-        [
-          247.5,
-          247.5
-        ],
-        [
-          247.5,
-          256.5
-        ],
-        [
-          236.5,
-          265.5
-        ],
-        [
-          126.5,
-          265.5
-        ],
-        [
-          38.5,
-          238.5
-        ],
-        [
-          27.5,
-          229.5
-        ],
-        [
-          27.5,
-          130.5
-        ],
-        [
-          82.5,
-          85.5
-        ],
-        [
-          115.5,
-          67.5
-        ]
-      ],
-      "group_id": null,
-      "description": "",
-      "shape_type": "polygon",
-      "flags": {},
-      "mask": null
-    },
     {
       "label": "lane_1",
       "points": [
@@ -887,7 +829,7 @@
       "mask": null
     }
   ],
-  "imagePath": "../../data/interim/backgrounds/135.jpg",
+  "imagePath": "..\\..\\data\\interim\\backgrounds\\135.jpg",
   "imageData": null,
   "imageHeight": 288,
   "imageWidth": 352
