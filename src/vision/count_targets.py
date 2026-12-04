@@ -7,7 +7,8 @@ Vehicles : fine-tuned DSDE model models/dsde_best.pt (+ count threshold/imgsz fr
 Pedestrian: the Kaggle set has no person labels and we do not draw new ones, so a COCO-pretrained
             model (dsde.person_model) detects `person`; a person is a *rider* and dropped when enough of
             its box lies inside a motorcycle box stretched upwards (motorcycles from both models).
-Output   : data/processed/counts_target_cams.parquet (counts only; no crops, plates are never read).
+Output   : data/processed/counts_target_cams.parquet (counts) + data/interim/boxes_dsde/<cam>.parquet
+           (box coords only; no crops, plates are never read).
 Overlays go to data/interim/count_overlays/ — they contain people: never commit or publish them.
 """
 import argparse
@@ -58,15 +59,17 @@ def main(overlay: int, batch: int = 32) -> pd.DataFrame:
     ped = YOLO(c["person_model"])
     ck = path("interim") / "counts_dsde"
     ck.mkdir(exist_ok=True)
+    bx_dir = path("interim") / "boxes_dsde"   # every kept box (normalised xyxy) for zone checks
+    bx_dir.mkdir(exist_ok=True)
     ov = path("interim") / "count_overlays"
     stamp = f"{meta['run']}|{meta['count_conf']}|{c['person_model']}|{c['person_conf']}|{c['rider_overlap']}"
 
     for cam in map(str, c["target_cameras"]):
-        out = ck / f"{cam}.parquet"
-        if out.exists() and pd.read_parquet(out, columns=["model"]).model.iloc[0] == stamp:
+        out, bout = ck / f"{cam}.parquet", bx_dir / f"{cam}.parquet"
+        if out.exists() and bout.exists() and pd.read_parquet(out, columns=["model"]).model.iloc[0] == stamp:
             continue
         files = sorted((path("images") / cam).glob("*.jpg"))
-        rows, n_ov = [], 0
+        rows, boxes, n_ov = [], [], 0
         for i in range(0, len(files), batch):
             chunk = [(f, read(f)) for f in files[i:i + batch]]
             for f, _ in (x for x in chunk if x[1] is None):
@@ -86,6 +89,12 @@ def main(overlay: int, batch: int = 32) -> pd.DataFrame:
                 motos = np.vstack([vb[vc == names.index("motorcycle")], pb[pc == COCO_MOTO]])
                 rider = riders(person, motos, c["rider_overlap"])
                 cnt = np.bincount(vc, minlength=len(names))
+                h, w = im.shape[:2]
+                for kind, bb, cf in [*((names[k], x, q) for k, x, q in zip(vc, vb, a.boxes.conf.cpu().numpy())),
+                                     *(("rider" if r else "pedestrian", x, q) for r, x, q in
+                                       zip(rider, person, b.boxes.conf.cpu().numpy()[pc == COCO_PERSON]))]:
+                    boxes.append({"file": f.name, "kind": kind, "conf": round(float(cf), 3),
+                                  "x1": bb[0] / w, "y1": bb[1] / h, "x2": bb[2] / w, "y2": bb[3] / h})
                 d, t = TS.search(f.name).groups()
                 rows.append({"camera_id": cam, "file": f.name, "valid": True,
                              "timestamp": datetime.strptime(d + t, "%Y%m%d%H%M%S"),
@@ -101,6 +110,7 @@ def main(overlay: int, batch: int = 32) -> pd.DataFrame:
                         cv2.rectangle(img, tuple(bx[:2]), tuple(bx[2:]), (128, 128, 128) if r else (0, 0, 255), 1)
                     cv2.imencode(".jpg", img)[1].tofile(str(ov / f"{cam}_{f.stem[-15:]}.jpg"))
                     n_ov += 1
+        pd.DataFrame(boxes, columns=["file", "kind", "conf", "x1", "y1", "x2", "y2"]).to_parquet(bout, index=False)
         pd.DataFrame(rows).assign(model=stamp).to_parquet(out, index=False)
         print(f"cam {cam}: {len(files)} files", flush=True)
 

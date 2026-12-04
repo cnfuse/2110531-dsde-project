@@ -24,3 +24,7 @@ cache/
 
 # frames with people (pedestrian review) — never commit
 data/interim/pedestrians/
+
+# per-image count + flag tables (31 target cameras) are small and shared -> versioned
+!data/processed/counts_by_camera/
+!data/processed/counts_by_camera/*.csv
