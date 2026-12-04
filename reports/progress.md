@@ -243,3 +243,11 @@ Ablation (`reports/lgbm_ablation.txt`): เฉพาะ feature เวลา R²
 - count error ทุกรัน 0.44–0.47 คัน/คลาส/ภาพ → ในเชิง "นับ" ทุกตัวใกล้เคียงกัน
 - โมเดลที่ใช้: `models/dsde_best.pt` (yolo11s, imgsz 640, count conf 0.40) — ไม่ commit (.pt อยู่ใน .gitignore)
 - ระหว่างทาง process ถูก Claude Code ปิด 2 ครั้งเพราะ RAM เครื่องต่ำ → ผู้ใช้รันต่อเองจาก terminal (resume ได้เพราะข้ามรันที่เสร็จแล้ว)
+
+### นับ 31 กล้อง (4 ธ.ค.) — `reports/counts_target_cams.{md,_hourly.csv}`
+- `python -m src.vision.count_targets` → `data/processed/counts_target_cams.parquet` (19,036 ภาพ, ใช้ได้ 18,879, ข้ามภาพขาว/ออฟไลน์ 157)
+- ⚠️ yolo11x FP32 บน 3060 ช้ามาก (~230 ms/ภาพ) → ใช้ `half=True` (FP16) เหลือ ~18 ms/ภาพ — ทั้ง 31 กล้องใช้ ~12 นาที
+- รวม: car 134,327 · motorcycle 39,919 · bus 3,613 · pedestrian 4,662 (เฉลี่ยต่อภาพ 7.1 / 2.1 / 0.19 / 0.25)
+- รถยนต์พีค 17 น. (9.2 คัน/ภาพ), มอเตอร์ไซค์พีคเช้า 08 น. (2.9) และเย็น 17 น.; คนเดินพีค 16–17 น.
+- ยังไม่ได้กรองเฟรม "feed ค้าง" (`detect_stale.py` ยังไม่ได้รันบนเครื่องนี้) — กล้อง #150 อาจนับซ้ำเฟรมเดิม
+- คนเดิน: นับรวมคนบนทางเท้า; อาจมี false positive จากป้าย/เสา และคนยืนข้างมอเตอร์ไซค์จอดอาจถูกตัดเป็น "คนขี่"
