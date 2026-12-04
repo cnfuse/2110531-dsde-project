@@ -135,3 +135,12 @@ dsde:
   person_model: yolo11x.pt
   person_conf: 0.30
   rider_overlap: 0.30   # person box with >= this fraction of its area inside a motorcycle box = rider
+
+# Traffy Fondue history for accident-risk scoring (src/scraping/traffy.py, src/analysis/accident_risk.py)
+traffy:
+  url: https://publicapi.traffy.in.th/share/teamchadchart/search
+  start: "2025-09-01"                   # 12 months up to the end of the CCTV week
+  end: "2026-08-31"
+  cache_dir: data/raw/api_cache/traffy
+  out_file: data/interim/traffy_12m.parquet
+  radius_m: 300                         # complaints within this distance belong to a camera
