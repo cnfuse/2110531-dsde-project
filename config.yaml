@@ -117,3 +117,21 @@ explore:
   air4thai_history_url: http://air4thai.com/forweb/getHistoryData.php
   openmeteo_aq_url: https://air-quality-api.open-meteo.com/v1/air-quality
   buffer_m: 500                         # radius for "near a camera"
+
+# Fine-tune on the course Kaggle set (2110531-dsde-2026-1.zip, train split only — test has no labels)
+dsde:
+  zip: data/2110531-dsde-2026-1.zip
+  extract_dir: data/raw/dsde_kaggle
+  yolo_dir: data/interim/dsde_yolo
+  tune_dir: models/dsde_tune
+  # Kaggle class_id -> our class (identified from crop sheets; the zip ships no names)
+  # 0 sedan, 1 motorcycle, 2 bus, 3 truck, 4 tuk-tuk, 5 van, 6 pickup, 7 songthaew
+  classes: [car, motorcycle, bus]
+  class_map: {0: car, 5: car, 6: car, 7: car, 1: motorcycle, 2: bus}   # 3 truck, 4 tuk-tuk dropped (background)
+  val_cameras: ["1437", "182", "1427"]   # split by camera, never by image
+  target_cameras: [123, 124, 125, 126, 127, 135, 136, 137, 139, 141, 176, 177, 224, 225, 1070, 1071,
+                   150, 170, 178, 179, 1112, 239, 432, 542, 619, 11, 82, 251, 256, 277, 500]
+  # pedestrians: not labelled in the Kaggle set -> COCO-pretrained 'person', minus riders on motorcycles
+  person_model: yolo11x.pt
+  person_conf: 0.30
+  rider_overlap: 0.30   # person box with >= this fraction of its area inside a motorcycle box = rider

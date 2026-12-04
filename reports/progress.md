@@ -198,3 +198,48 @@ Ablation (`reports/lgbm_ablation.txt`): เฉพาะ feature เวลา R²
 - ข้อสรุป: ไม่เปลี่ยนหัวข้อ แต่เสริมด้วย (1) calibrate ETA กับเวลาเข้าถึงเหตุจริงของ กทม. + coverage ถ่วงประชากร
   (2) external validation ของ YOLO (BMA traffic survey, OSM bus routes, OTP) (3) live CCTV/กลางคืน + Longdo (4) เหตุไฟไหม้ทางการ (5) รถพยาบาล
 - ⚠️ ตัวเลข coverage ในขั้น 8 ยังไม่ calibrate (ETA เร็วกว่า OSRM ~24%) → หลัง calibrate coverage ตามประชากรตอน 17:00 = 53% (ไม่ใช่ 73%)
+
+## ขั้น 12 — Fine-tune YOLO บน Kaggle DSDE (2110531-dsde-2026-1.zip) + นับ 4 ประเภท (3 ธ.ค.)
+เป้าหมาย: นับ **รถบัส / รถยนต์ (เก๋ง+กระบะ+สองแถว) / มอเตอร์ไซค์ / คนเดินถนน (ไม่นับคนบนมอไซค์)** ในกล้อง 31 ตัว
+(`dsde.target_cameras` ใน config) — ไม่วาด label เพิ่ม
+
+**เครื่อง**: เปลี่ยนมารันบน Windows laptop RTX 3060 6 GB (ไม่ใช่ Colab) → `.venv` Python 3.12 + torch 2.6 cu124, ultralytics 8.4.225
+- `workers=4 + cache="ram"` ค้าง (RAM ว่างแค่ ~2 GB) → ใช้ `workers=2, cache=False` (~31 วิ/epoch สำหรับ yolo11s@640)
+
+**ข้อมูล** `python -m src.vision.prepare_dsde` → `data/interim/dsde_yolo/`
+- zip ไม่มีชื่อคลาส → ระบุจาก crop sheet: 0 เก๋ง · 1 มอเตอร์ไซค์ · 2 บัส · 3 รถบรรทุก · 4 ตุ๊กตุ๊ก · 5 รถตู้ · 6 กระบะ · 7 สองแถว
+- **ไม่มีคลาสคน** ใน label ของ Kaggle
+- รวมคลาส (`dsde.class_map`): car = 0,5,6,7 (รถตู้รวมเป็น car — เปลี่ยนได้ใน config) · motorcycle = 1 · bus = 2 · ตัด 3,4 ทิ้ง (เป็น background)
+- เฉพาะ train split (test ของ Kaggle ไม่มี label), 15 กล้อง → **val แยกตามกล้อง** 1437/182/1427
+  train 2,385 ภาพ (car 16,103 · moto 5,602 · bus 381) / val 606 ภาพ (car 2,627 · moto 961 · bus 101)
+- กล้องเป้าหมาย 31 ตัวไม่ซ้ำกับกล้องใน Kaggle เลย → val แยกกล้องจึงเป็นตัวแทนที่ใช้ได้
+
+**Hyper-parameter search** `python -m src.vision.tune_dsde` (resume ได้, ผล `models/dsde_tune/results.csv`)
+- S1 สถาปัตยกรรม × ขนาดภาพ (s640, s960, m640 [+m960 ถ้าทั้ง m และ 960 ชนะ]) 30 epochs
+- S2 ปรับทีละตัวบน proxy yolo11s: SGD/AdamW lr, แสง (hsv), scale 0.9, mixup, copy-paste
+- S3 รวมตัวที่ชนะ · S4 รันยาวด้วยสถาปัตยกรรมที่ดีสุด (จำกัด 4 ชม.)
+- เกณฑ์เลือก = val mAP50-95; รายงาน count MAE ต่อภาพต่อคลาสที่ conf ที่ดีที่สุดด้วย
+- หลังทุกรัน `models/dsde_best.pt` + `dsde_best.json` (imgsz, count_conf) = ตัวดีที่สุดจนถึงตอนนั้น
+
+**คนเดินถนน**: ใช้ COCO yolo11x `person` แล้วตัด "คนขี่" = กล่องคนที่ ≥30% อยู่ในกล่องมอเตอร์ไซค์ (ยืดขึ้นด้านบน 0.8 เท่าความสูง)
+โดยใช้มอเตอร์ไซค์จากทั้งโมเดล fine-tune และ COCO
+
+**นับ** `python -m src.pipeline.extract_images --dsde-targets` (19,036 ภาพ) → `python -m src.vision.count_targets`
+→ `data/processed/counts_target_cams.parquet`
+
+### ผล hyper-parameter search (จบ 4 ธ.ค. 03:10) — ตารางเต็ม `reports/dsde_tuning_results.{md,csv}`
+| run | mAP50-95 | mAP50 | count MAE/ภาพ (car/moto/bus) |
+|---|---|---|---|
+| **s640 + SGD lr0.01 cos** ← เลือก | **0.562** | **0.836** | 0.83 / 0.47 / 0.06 |
+| s4 final m640 + SGD, 100 ep | 0.558 | 0.815 | 0.87 / 0.45 / 0.07 |
+| m640 | 0.557 | 0.832 | 0.85 / 0.44 / 0.07 |
+| s640 combo (SGD+scale0.9+light) | 0.556 | 0.823 | 0.87 / 0.46 / 0.07 |
+| s640 baseline (AdamW auto) | 0.550 | 0.823 | 0.82 / 0.45 / 0.07 |
+| m960 (85 นาที) | 0.550 | 0.820 | 0.82 / 0.44 / 0.09 |
+
+- SGD lr 0.01 + cosine ช่วยมากสุด (+0.013); scale/แสง ชนะ baseline เล็กน้อยแต่ **รวมกันแย่ลง** → final ใช้ SGD อย่างเดียว
+- ขยายโมเดล (m) / ภาพ (960) / รันยาว 100 epoch ไม่ช่วย — ภาพ 352×288 + 3 คลาสน่าจะเป็นเพดาน
+- copy_paste ไม่มีผล (ผลเท่า baseline เป๊ะ) เพราะต้องใช้ mask แต่ข้อมูลมีแค่กล่อง
+- count error ทุกรัน 0.44–0.47 คัน/คลาส/ภาพ → ในเชิง "นับ" ทุกตัวใกล้เคียงกัน
+- โมเดลที่ใช้: `models/dsde_best.pt` (yolo11s, imgsz 640, count conf 0.40) — ไม่ commit (.pt อยู่ใน .gitignore)
+- ระหว่างทาง process ถูก Claude Code ปิด 2 ครั้งเพราะ RAM เครื่องต่ำ → ผู้ใช้รันต่อเองจาก terminal (resume ได้เพราะข้ามรันที่เสร็จแล้ว)
