@@ -129,8 +129,9 @@ dsde:
   classes: [car, motorcycle, bus]
   class_map: {0: car, 5: car, 6: car, 7: car, 1: motorcycle, 2: bus}   # 3 truck, 4 tuk-tuk dropped (background)
   val_cameras: ["1437", "182", "1427"]   # split by camera, never by image
-  target_cameras: [123, 124, 125, 126, 127, 135, 136, 137, 139, 141, 176, 177, 224, 225, 1070, 1071,
-                   150, 170, 178, 179, 1112, 239, 432, 542, 619, 11, 82, 251, 256, 277, 500]
+  # 123, 124, 277 dropped (no lane polygons -> no lane / pedestrian flags)
+  target_cameras: [125, 126, 127, 135, 136, 137, 139, 141, 176, 177, 224, 225, 1070, 1071,
+                   150, 170, 178, 179, 1112, 239, 432, 542, 619, 11, 82, 251, 256, 500]
   # pedestrians: not labelled in the Kaggle set -> COCO-pretrained 'person', minus riders on motorcycles
   person_model: yolo11x.pt
   person_conf: 0.30
